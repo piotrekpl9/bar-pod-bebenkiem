@@ -194,3 +194,11 @@ body.in-arena .screen,body.in-arena #corner,body.in-arena #tvBox,body.in-arena #
 #arcInvTxt{font-weight:700;margin-bottom:10px}
 #arcInvite .row{margin:0}
 #arcInvite .act{font-size:16px;padding:9px 16px}
+
+/* Wybór przeciwnika do pojedynku */
+#duelPick{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:9;background:rgba(20,10,6,.96);border:1px solid #ffc95e;border-radius:14px;padding:14px 18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.7);max-width:calc(100vw - 30px)}
+#duelPick .duel-t{font-family:Sancreek,Georgia,serif;font-size:20px;color:#ffc95e;margin-bottom:4px}
+#duelBtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 2px}
+#duelBtns .act{font-size:15px;padding:8px 14px}
+.card[data-t=P]{color:#7a1a1a;background:#f1d3c8}
+body.in-arena #duelPick{display:none!important}

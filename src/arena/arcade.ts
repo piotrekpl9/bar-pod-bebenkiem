@@ -14,6 +14,8 @@ export interface ArcadeNet {
   send(d: ArcMsg): void;
   /** czy teraz trwa partia w karty (wtedy automat jest nieczynny) */
   cardGameRunning(): boolean;
+  /** imię gracza z miejsca przy stole (w trakcie partii) */
+  seatName(seat: number): string;
 }
 
 const INVITE_MS = 20000;
@@ -96,7 +98,7 @@ function startBot(): void {
   box().classList.add('hide');
   foeSeat = -1;
   net.send({ k: 'in', vs: -1 });
-  session = enterArena({ side: 0, myName: net.myName(), foeName: 'Bot', net: null, bot: level(), onExit });
+  session = enterArena({ side: 0, myName: net.myName(), foeName: 'Bot', net: null, bot: level(), onExit: () => onExit() });
 }
 
 function startDuel(foe: number, side: 0 | 1): void {
@@ -106,13 +108,31 @@ function startDuel(foe: number, side: 0 | 1): void {
   net.send({ k: 'in', vs: foe });
   const n = net;
   session = enterArena({
-    side, myName: n.myName(), foeName: nameOf(foe), net: { send: m => n.send({ k: 'd', to: foe, m }) }, onExit,
+    side, myName: n.myName(), foeName: nameOf(foe), net: { send: m => n.send({ k: 'd', to: foe, m }) }, onExit: () => onExit(),
   });
 }
 
 function onExit(): void {
   session = null; foeSeat = -1;
   net?.send({ k: 'in', vs: null });
+}
+
+/** Pojedynek obowiązkowy z karty ⚔️ w grze w karty: host mówi, z kim i po której stronie. */
+function startMandatory(d: Extract<ArcMsg, { k: 'go' }>): void {
+  if (!net) return;
+  if (inArena() || session) arcadeStop();
+  box().classList.add('hide');
+  const n = net, foe = d.foe;
+  foeSeat = foe;
+  let reported = false;
+  const report = (won: boolean) => { if (reported) return; reported = true; n.send({ k: 'res', won }); };
+  session = enterArena({
+    side: d.side, myName: n.myName(), foeName: foe >= 0 ? n.seatName(foe) : 'Bot',
+    net: foe >= 0 ? { send: m => n.send({ k: 'd', to: foe, m }) } : null,
+    bot: 'normal', goal: d.goal, auto: true,
+    onResult: report,
+    onExit: () => { session = null; foeSeat = -1; report(false); },
+  });
 }
 
 /** Wiadomość automatu od gracza z miejsca `from` (przekazana przez hosta). */
@@ -139,6 +159,9 @@ export function arcadeReceive(from: number, d: ArcMsg): void {
       return;
     case 'stop':
       arcadeStop('Host zaczyna partię – wracasz do stołu.');
+      return;
+    case 'go':
+      startMandatory(d);
       return;
     default:
   }

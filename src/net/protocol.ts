@@ -25,7 +25,11 @@ export type ArcMsg =
   /** „gram na automacie” (vs = miejsce przeciwnika, −1 = bot, null = wyszedłem) */
   | { k: 'in'; vs: number | null }
   /** host zaczyna partię – wszyscy wracają z automatu */
-  | { k: 'stop' };
+  | { k: 'stop' }
+  /** host → gracz: pojedynek z karty. foe = miejsce przeciwnika (−1 = bot), side 0 = wyzywający */
+  | { k: 'go'; foe: number; side: 0 | 1; goal: number }
+  /** gracz → host: wynik pojedynku z karty */
+  | { k: 'res'; won: boolean };
 
 export function sanitizeArc(d: unknown): ArcMsg | null {
   if (!d || typeof d !== 'object') return null;
@@ -37,6 +41,12 @@ export function sanitizeArc(d: unknown): ArcMsg | null {
     case 'd': return seat(o.to) ? { k: 'd', to: o.to, m: o.m } : null;
     case 'in': return { k: 'in', vs: seat(o.vs) || o.vs === -1 ? (o.vs as number) : null };
     case 'stop': return { k: 'stop' };
+    case 'go': {
+      const foe = o.foe, side = o.side, goal = o.goal;
+      if (!(Number.isInteger(foe) && (foe as number) >= -1 && (foe as number) < 8) || (side !== 0 && side !== 1) || !(Number.isInteger(goal) && (goal as number) >= 1 && (goal as number) <= 9)) return null;
+      return { k: 'go', foe: foe as number, side, goal: goal as number };
+    }
+    case 'res': return { k: 'res', won: !!o.won };
     default: return null;
   }
 }

@@ -146,8 +146,8 @@ function linked(lag: number, seed: number) {
   const qa: { at: number; m: DuelMsg }[] = [], qb: { at: number; m: DuelMsg }[] = [];
   let frame = 0;
   const log: string[] = [];
-  const a = new Duel(0, { send: m => qb.push({ at: frame + lag, m: JSON.parse(JSON.stringify(m)) }), phase: m => log.push(`A ${m.round} ${m.phase} ${m.score}`) }, 0, seededRng(seed));
-  const b = new Duel(1, { send: m => qa.push({ at: frame + lag, m: JSON.parse(JSON.stringify(m)) }), phase: m => log.push(`B ${m.round} ${m.phase} ${m.score}`) }, 0, seededRng(seed + 1));
+  const a = new Duel(0, { send: m => qb.push({ at: frame + lag, m: JSON.parse(JSON.stringify(m)) }), phase: m => log.push(`A ${m.round} ${m.phase} ${m.score}`) }, 0, 5, seededRng(seed));
+  const b = new Duel(1, { send: m => qa.push({ at: frame + lag, m: JSON.parse(JSON.stringify(m)) }), phase: m => log.push(`B ${m.round} ${m.phase} ${m.score}`) }, 0, 5, seededRng(seed + 1));
   const deliver = (q: typeof qa, d: Duel, now: number) => { while (q.length && q[0].at <= frame) d.receive(q.shift()!.m, now); };
   const step = (now: number, ia: DuelInput, ib: DuelInput) => {
     frame++;

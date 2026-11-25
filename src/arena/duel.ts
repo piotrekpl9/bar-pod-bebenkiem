@@ -3,7 +3,7 @@
 // o śmierci – trafiony (pilnuje swojego zdrowia), a o wyniku rundy – strona 0 (prowadzący).
 
 import { MAP, SPAWNS } from './map';
-import { endRound, newMatch, tickMatch, type MatchState, type Phase, type Side } from './match';
+import { WIN_ROUNDS, endRound, newMatch, tickMatch, type MatchState, type Phase, type Side } from './match';
 import { type Body, type MoveInput, lookDir, newBody, speedOf, stepBody } from './physics';
 import { rayMap, rayPlayer, type V3 } from './ray';
 import { MAX_HP, WEAPONS, currentSpread, damage, newArms, scatter, startReload, switchWeapon, tickArms, tryFire, type Arms, type WeaponId } from './weapons';
@@ -113,9 +113,9 @@ export class Duel {
   private spFrom: 'own' | 'lead' = 'own';
   ended = false;
 
-  constructor(readonly side: Side, private readonly hooks: DuelHooks, now: number, private readonly rnd: () => number = Math.random, readonly boxes = MAP) {
+  constructor(readonly side: Side, private readonly hooks: DuelHooks, now: number, goal: number = WIN_ROUNDS, private readonly rnd: () => number = Math.random, readonly boxes = MAP) {
     this.lead = side === 0;
-    this.match = newMatch(now);
+    this.match = newMatch(now, goal);
     if (this.lead) this.sp = [Math.floor(rnd() * 3), Math.floor(rnd() * 3)];
     this.me = this.freshFighter();
     this.foe = this.freshFoe();
@@ -268,7 +268,7 @@ export class Duel {
         if (this.lead) return;
         const spChanged = m.sp[0] !== this.sp[0] || m.sp[1] !== this.sp[1] || this.spFrom !== 'lead';
         this.sp = m.sp; this.spFrom = 'lead';
-        const next: MatchState = { round: m.r, score: m.score, phase: m.ph, until: now + m.left, last: m.last, how: m.how };
+        const next: MatchState = { goal: this.match.goal, round: m.r, score: m.score, phase: m.ph, until: now + m.left, last: m.last, how: m.how };
         const cur = this.match;
         if (cur.round === next.round && cur.phase === next.phase) { // tylko odświeżenie zegara
           this.match = next;

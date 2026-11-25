@@ -5,7 +5,8 @@ import type { Card, Play, Rank, Traits } from './types';
 /** Które karty bot zagrywa (indeksy w ręce, 1–3 sztuki). Ręka nie może być pusta. */
 export function chooseBotPlay(hand: Card[], table: Rank, traits: Traits, rng: Rng): number[] {
   const truth: number[] = [], lies: number[] = [];
-  hand.forEach((c, k) => (isTruthful(c, table) ? truth : lies).push(k));
+  // karta Pojedynek nie jest zagraniem – nigdy nie ląduje na stosie
+  hand.forEach((c, k) => { if (c !== 'P') (isTruthful(c, table) ? truth : lies).push(k); });
   const lie = truth.length === 0 || (lies.length > 0 && rng() < traits.bluff);
   if (!lie) {
     // najpierw zwykłe figury, specjalne i jokery zostaw na później

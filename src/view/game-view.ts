@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { KINDS } from '../core/constants';
 import { fromCanonical, gazeChanged, toCanonical, type Gaze } from '../core/gaze';
 import { isTruthful } from '../core/rules';
+import { KIND_INFO } from '../core/kinds';
 import { FULL, RELIEF, SPECIAL_DESC, cardLabel, claimText, deckDesc } from '../core/text';
 import type { Card, GameEvent, Kind, Mode, PublicSeat, PublicState, Rank, TableSize, ViewEvent } from '../core/types';
 import { $, esc, hideScreens, sleep } from '../ui/dom';
@@ -17,7 +18,7 @@ import { CARD_COL, backTex, faceTex } from './textures';
 import { anim, easeOutCubic, moveObj, stepTweens } from './tweens';
 
 type TurnEv = Extract<GameEvent, { t: 'turn' }>;
-export type PlayerAction = { t: 'play'; idx: number[] } | { t: 'liar' };
+export type PlayerAction = { t: 'play'; idx: number[] } | { t: 'liar' } | { t: 'duel'; idx: number; target: number };
 
 // ---------- stan widoku ----------
 export const V = {
@@ -143,7 +144,8 @@ function applySt(st?: PublicState): void {
   updateStats();
 }
 
-const HAND_ICONS: Partial<Record<Card, [string, string]>> = { J: ['★', 'JOKER'], D: ['😈', 'DIABEŁ'], M: ['🪞', 'LUSTRO'], X: ['×2', 'STRZAŁ'] };
+const KIND_EMOJI = (k: Kind): string => KIND_INFO[k]?.emoji ?? '';
+const HAND_ICONS: Partial<Record<Card, [string, string]>> = { J: ['★', 'JOKER'], D: ['😈', 'DIABEŁ'], M: ['🪞', 'LUSTRO'], X: ['×2', 'STRZAŁ'], P: ['⚔️', 'POJEDYNEK'] };
 function renderHand(animate: boolean): void {
   const h = $('#hand'); h.innerHTML = '';
   V.myHand.forEach((c, i) => {
@@ -158,7 +160,9 @@ function renderHand(animate: boolean): void {
       : `<span class="corner">${c}</span><span class="big">${c}</span>`;
     d.addEventListener('click', () => {
       initAudio();
-      if (sel.has(i)) sel.delete(i); else if (sel.size < 3) sel.add(i);
+      // Pojedynek to wyzwanie, nie zagranie: wybiera się go zawsze samego
+      if (c === 'P' || [...sel].some(k => V.myHand[k] === 'P')) { const was = sel.has(i); sel.clear(); if (!was) sel.add(i); }
+      else if (sel.has(i)) sel.delete(i); else if (sel.size < 3) sel.add(i);
       SFX.tick(); renderHand(false);
     });
     h.appendChild(d);
@@ -169,9 +173,11 @@ function renderHand(animate: boolean): void {
 function updateButtons(): void {
   const t = V.turn;
   const play = $<HTMLButtonElement>('#playBtn'), liar = $<HTMLButtonElement>('#liarBtn');
+  const duel = sel.size === 1 && V.myHand[[...sel][0]] === 'P';
   play.disabled = !(t && !t.forced && sel.size >= 1 && sel.size <= 3);
-  play.textContent = sel.size ? `Zagraj (${sel.size})` : 'Zagraj';
+  play.textContent = duel ? '⚔️ Wyzwij…' : sel.size ? `Zagraj (${sel.size})` : 'Zagraj';
   liar.disabled = !(t && t.canChallenge);
+  if (!t) hideDuelPick();
 }
 
 /** Wyłącza przyciski (np. po wyrzuceniu z pokoju). */
@@ -191,9 +197,30 @@ function flashScreen(color: string, peak: number, dur: number): void {
   requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = `opacity ${dur}s`; f.style.opacity = '0'; }));
 }
 
+function hideDuelPick(): void { $('#duelPick').classList.add('hide'); }
+/** Wybór przeciwnika do pojedynku (karta ⚔️). Wyzwany nie może odmówić. */
+function showDuelPick(cardIdx: number): void {
+  const box = $('#duelBtns'); box.innerHTML = '';
+  V.seats.forEach((s, i) => {
+    if (!s || !s.alive || i === V.mySeat) return;
+    const b = document.createElement('button');
+    b.className = 'act btn-gold'; b.textContent = `${KIND_EMOJI(s.kind)} ${s.name}`;
+    b.addEventListener('click', () => {
+      const t = V.turn; if (!t) return;
+      V.myHand = V.myHand.filter((_, k) => k !== cardIdx); sel.clear();
+      V.turn = null; hideDuelPick(); renderHand(false);
+      sendAction({ t: 'duel', idx: cardIdx, target: i });
+    });
+    box.appendChild(b);
+  });
+  $('#duelPick').classList.remove('hide');
+}
+$('#duelCancel').addEventListener('click', hideDuelPick);
+
 $('#playBtn').addEventListener('click', () => {
   const t = V.turn; if (!t || t.forced || sel.size < 1 || sel.size > 3) return;
   const idx = [...sel];
+  if (idx.length === 1 && V.myHand[idx[0]] === 'P') { showDuelPick(idx[0]); return; }
   V.myHand = V.myHand.filter((_, i) => !sel.has(i)); sel.clear();
   V.turn = null; renderHand(false);
   sendAction({ t: 'play', idx });
@@ -314,7 +341,7 @@ async function applyEvent(ev: ViewEvent): Promise<void> {
       if (mine) {
         if (ev.forced) setMsg(`Nie masz już kart. <b>Musisz sprawdzić</b> zagranie: ${esc(seatName(ev.lastSeat))}.`);
         else if (ev.canChallenge) setMsg(`Twoja kolej. ${esc(seatName(ev.lastSeat))}: „${claimText(V.table, ev.lastN)}” Wierzysz?`);
-        else setMsg(`Twoja kolej. Wybierz 1–3 karty i zagraj jako <b>${FULL[V.table].toLowerCase()}</b>.`);
+        else setMsg(`Twoja kolej. Wybierz 1–3 karty i zagraj jako <b>${FULL[V.table].toLowerCase()}</b>.${V.myHand.includes('P') ? ' Masz kartę <b>⚔️ Pojedynek</b>: możesz kogoś wyzwać.' : ''}`);
         SFX.tick();
       } else setMsg(s?.isBot ? `${esc(s.name)} myśli…` : `Tura: <b>${esc(seatName(ev.seat))}</b>…`);
       updateButtons(); updateStats();

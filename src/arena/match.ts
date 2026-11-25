@@ -8,6 +8,8 @@ export type Side = 0 | 1;
 export type Phase = 'freeze' | 'live' | 'end' | 'over';
 
 export interface MatchState {
+  /** do ilu wygranych rund toczy się mecz */
+  goal: number;
   round: number;
   score: [number, number];
   phase: Phase;
@@ -19,15 +21,15 @@ export interface MatchState {
   how: 'kill' | 'time' | 'quit' | '';
 }
 
-export const newMatch = (now: number): MatchState => ({ round: 1, score: [0, 0], phase: 'freeze', until: now + FREEZE_S, last: -1, how: '' });
+export const newMatch = (now: number, goal = WIN_ROUNDS): MatchState => ({ goal, round: 1, score: [0, 0], phase: 'freeze', until: now + FREEZE_S, last: -1, how: '' });
 
 /** Koniec rundy (tylko gdy trwa). Zwraca nowy stan albo null, gdy nic się nie zmieniło. */
 export function endRound(m: MatchState, winner: Side | -1, how: MatchState['how'], now: number): MatchState | null {
   if (m.phase !== 'live' && !(how === 'quit' && m.phase !== 'over')) return null;
   const score: [number, number] = [m.score[0], m.score[1]];
   if (winner >= 0) score[winner as Side]++;
-  if (how === 'quit' && winner >= 0) score[winner as Side] = Math.max(score[winner as Side], WIN_ROUNDS);
-  const over = score[0] >= WIN_ROUNDS || score[1] >= WIN_ROUNDS;
+  if (how === 'quit' && winner >= 0) score[winner as Side] = Math.max(score[winner as Side], m.goal);
+  const over = score[0] >= m.goal || score[1] >= m.goal;
   return { ...m, score, phase: over ? 'over' : 'end', until: now + END_S, last: winner, how };
 }
 
@@ -44,4 +46,4 @@ export function tickMatch(m: MatchState, now: number, hp: [number, number]): Mat
   return null;
 }
 
-export const matchWinner = (m: MatchState): Side | -1 => (m.score[0] >= WIN_ROUNDS ? 0 : m.score[1] >= WIN_ROUNDS ? 1 : -1);
+export const matchWinner = (m: MatchState): Side | -1 => (m.score[0] >= m.goal ? 0 : m.score[1] >= m.goal ? 1 : -1);

@@ -192,6 +192,7 @@ export class HostSession implements EngineIO {
     if (!p || p.seat !== seat || !a) return;
     if (a.t === 'liar' && p.req.canChallenge) this.resolvePending({ type: 'liar' });
     else if (a.t === 'play' && !p.req.forced && isValidPlay(a.idx, this.slots[seat]?.hand.length ?? 0)) this.resolvePending({ type: 'play', cards: a.idx });
+    else if (a.t === 'duel' && !p.req.forced) this.resolvePending({ type: 'duel', card: a.idx, target: a.target });
   }
 
   // ================= sieć =================
@@ -276,6 +277,9 @@ export class HostSession implements EngineIO {
   private seatToBot(i: number, why: string): void {
     const s = this.slots[i];
     if (!s || s.isBot) return;
+    // wyszedł w trakcie pojedynku z karty: przeciwnik wygrywa
+    const d = this.duelState;
+    if (d && (i === d.a || i === d.b)) d.done(i === d.a ? d.b : d.a);
     Object.assign(s, { isBot: true, conn: null, local: false });
     if (!this.running) return;
     this.emit({ t: 'info', text: `${s.name} ${why}. Miejsce przejmuje bot.`, st: this.engine!.publicState() });
@@ -310,11 +314,44 @@ export class HostSession implements EngineIO {
       this.broadcastLobby();
       return;
     }
-    if (d.k === 'stop') return; // tylko host może zatrzymać wszystkich
+    if (d.k === 'stop' || d.k === 'go') return; // to wysyła tylko host
+    if (d.k === 'res') { this.duelResult(from, d.won); return; }
     if (d.k === 'inv' && this.running) return;
     const to = this.slots[d.to];
     if (!to || to.isBot || d.to === from) return;
     this.arcDeliver(d.to, from, d);
+  }
+
+  // ----- pojedynek z karty (obowiązkowy) -----
+  private duelState: { a: number; b: number; done: (winner: number) => void } | null = null;
+
+  /** Silnik: pojedynek `a` (wyzywający) kontra `b`. Człowiek z botem gra z botem, bot z botem – losowanie. */
+  duel(a: number, b: number): Promise<number> {
+    return new Promise(res => {
+      const sa = this.slots[a], sb = this.slots[b];
+      if (!sa || !sb) { res(Math.random() < 0.5 ? a : b); return; }
+      let over = false;
+      const finish = (winner: number) => {
+        if (over) return;
+        over = true; clearTimeout(timer); this.duelState = null;
+        // dajemy przegranemu i wygranemu czas na powrót ze strzelnicy do stołu
+        setTimeout(() => res(winner), sa.isBot && sb.isBot ? 800 : 4200);
+      };
+      const timer = window.setTimeout(() => finish(Math.random() < 0.5 ? a : b), 240000);
+      this.duelState = { a, b, done: finish };
+      if (sa.isBot && sb.isBot) { this.duelState = null; setTimeout(() => finish(Math.random() < 0.5 ? a : b), 1500); return; }
+      const go = (me: number, foe: number, side: 0 | 1, foeIsBot: boolean) =>
+        this.arcDeliver(me, foe, { k: 'go', foe: foeIsBot ? -1 : foe, side, goal: 1 });
+      if (!sa.isBot) go(a, b, 0, sb.isBot);
+      if (!sb.isBot) go(b, a, sa.isBot ? 0 : 1, sa.isBot);
+    });
+  }
+
+  private duelResult(from: number, won: boolean): void {
+    const d = this.duelState;
+    if (!d || (from !== d.a && from !== d.b)) return;
+    const other = from === d.a ? d.b : d.a;
+    d.done(won ? from : other);
   }
 
   /** Lokalny host coś wysyła z automatu. */

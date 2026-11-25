@@ -32,6 +32,8 @@ export interface EngineIO {
   settle(): Promise<void>;
   /** przerwa między rundami */
   pause(ms: number): Promise<void>;
+  /** pojedynek 1v1 między miejscami `a` (wyzywający) i `b`. Zwraca miejsce zwycięzcy. */
+  duel(a: number, b: number): Promise<number>;
 }
 
 export interface EngineOptions {
@@ -99,12 +101,34 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
       truthfulTotal: truthfulTotal(this.size, this.mode),
     }, this.rng))) return { type: 'liar' };
     if (s.hand.length === 0) return { type: 'liar' };
+    const pIdx = s.hand.indexOf('P');
+    if (pIdx >= 0) {
+      const targets = this.duelTargets(seat);
+      const others = s.hand.length - 1;
+      if (targets.length && (others === 0 || this.rng() < 0.18)) {
+        const target = lp && targets.includes(lp.seat) && this.rng() < 0.5 ? lp.seat : targets[randInt(this.rng, targets.length)];
+        return { type: 'duel', card: pIdx, target };
+      }
+      if (others === 0) return { type: 'liar' };
+    }
     return { type: 'play', cards: chooseBotPlay(s.hand, this.table, TRAITS[s.kind], this.rng) };
+  }
+
+  /** Kogo można wyzwać na pojedynek: żywi przeciwnicy. */
+  private duelTargets(seat: number): number[] {
+    return this.seats.map((s, i) => (s && s.alive && i !== seat ? i : -1)).filter(i => i >= 0);
   }
 
   /** Ruch, gdy człowiekowi skończył się czas albo przysłał coś niepoprawnego. */
   autoAction(seat: number, req: TurnRequest): Action {
-    return req.forced || !this.seats[seat]?.hand.length ? { type: 'liar' } : { type: 'play', cards: [0] };
+    const hand = this.seats[seat]?.hand ?? [];
+    if (req.forced || !hand.length) return { type: 'liar' };
+    const idx = hand.findIndex(c => c !== 'P');
+    if (idx >= 0) return { type: 'play', cards: [idx] };
+    // w ręce tylko Pojedynek: sprawdzamy, a gdy nie ma czego, wyzywamy
+    if (req.canChallenge) return { type: 'liar' };
+    const target = this.duelTargets(seat)[0];
+    return target === undefined ? { type: 'liar' } : { type: 'duel', card: hand.indexOf('P'), target };
   }
 
   /** Rozgrywa całą partię do końca. Zwraca null, jeśli przerwano ją przez stop(). */
@@ -155,6 +179,14 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
 
       if (action.type === 'liar') return this.challenge(cur);
 
+      if (action.type === 'duel') {
+        await this.duel(cur, action.card, action.target, tok);
+        if (tok !== this.token) return null;
+        const left = this.seats.map((q, i) => (q && q.alive ? i : -1)).filter(i => i >= 0);
+        if (left.length <= 1 || !left.some(i => !this.seats[i]!.isBot)) return cur;
+        continue; // ten sam gracz (jeśli żyje) wybiera dalej: zagrać albo sprawdzić
+      }
+
       const s = this.seats[cur]!;
       const cards = takeCards(s.hand, action.cards);
       this.lastPlay = { seat: cur, cards };
@@ -185,8 +217,30 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
   private sanitize(seat: number, req: TurnRequest, a: Action): Action {
     const hand = this.seats[seat]?.hand ?? [];
     if (a?.type === 'liar' && req.canChallenge) return a;
-    if (a?.type === 'play' && !req.forced && isValidPlay(a.cards, hand.length)) return a;
+    if (a?.type === 'play' && !req.forced && isValidPlay(a.cards, hand.length) && a.cards.every(k => hand[k] !== 'P')) return a;
+    if (a?.type === 'duel' && !req.forced && Number.isInteger(a.card) && hand[a.card] === 'P' && this.duelTargets(seat).includes(a.target)) return a;
     return this.autoAction(seat, req);
+  }
+
+  /** Pojedynek: karta znika z ręki, wyzwany nie może odmówić, przegrany strzela do siebie. */
+  private async duel(a: number, card: number, b: number, tok: number): Promise<void> {
+    const s = this.seats[a]!, t = this.seats[b]!;
+    s.hand.splice(card, 1);
+    if (!s.isBot) this.io.sendHand(a, s.hand.slice(), false);
+    this.io.emit({ t: 'info', text: `⚔️ ${s.name} rzuca kartę Pojedynek: ${t.name} musi stanąć do walki 1v1!`, st: this.publicState() });
+    await this.io.settle();
+    let winner = await this.io.duel(a, b);
+    if (tok !== this.token) return;
+    if (winner !== a && winner !== b) winner = this.rng() < 0.5 ? a : b;
+    const loser = winner === a ? b : a;
+    const L = this.seats[loser]!;
+    this.io.emit({ t: 'info', text: `⚔️ ${this.seats[winner]!.name} wygrywa pojedynek. ${L.name} strzela do siebie!`, st: this.publicState() });
+    await this.io.pause(1500);
+    if (tok !== this.token) return;
+    const { dead, den } = pullTrigger(L);
+    if (dead) L.alive = false;
+    this.io.emit({ t: 'shot', seat: loser, dead, den, second: false, st: this.publicState() });
+    await this.io.settle();
   }
 
   private async challenge(challenger: number): Promise<number> {

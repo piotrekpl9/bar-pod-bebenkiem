@@ -23,6 +23,6 @@ describe('teksty po polsku', () => {
     expect(cardLabel('D')).toBe('Diabeł');
     expect(cardLabel('K')).toBe('K');
     expect(deckDesc(8, 'classic')).toBe('Talia (40): 12×K · 12×Q · 12×A · 4×Joker');
-    expect(deckDesc(4, 'special')).toBe('Talia (23): 6×K · 6×Q · 6×A · 2×Joker · Diabeł · Lustro · ×2');
+    expect(deckDesc(4, 'special')).toBe('Talia (24): 6×K · 6×Q · 6×A · 2×Joker · Diabeł · Lustro · ×2 · Pojedynek');
   });
 });

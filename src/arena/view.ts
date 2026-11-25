@@ -8,7 +8,7 @@ import { renderer, canvas } from '../view/scene';
 import { BotBrain, BOT_LEVEL_NAMES, type BotLevel } from './bot';
 import { Duel, IDLE, type DuelInput, type DuelMsg, type ShotInfo } from './duel';
 import { MAP } from './map';
-import { matchWinner, WIN_ROUNDS, type MatchState, type Side } from './match';
+import { matchWinner, type MatchState, type Side } from './match';
 import { makeSoldier, makeViewModel, poseSoldier, type Soldier, type ViewModel } from './models';
 import { lookDir, speedOf } from './physics';
 import { clearLine, headCenter, rayMap, type V3 } from './ray';
@@ -23,8 +23,14 @@ export interface ArenaStart {
   /** null = trening z botem */
   net: { send(m: DuelMsg): void } | null;
   bot?: BotLevel;
+  /** do ilu wygranych rund (domyślnie 5; pojedynek z karty = 1) */
+  goal?: number;
+  /** pojedynek obowiązkowy z gry w karty: po meczu sam wraca do stołu */
+  auto?: boolean;
+  /** mecz się skończył (wygrałem / przegrałem) */
+  onResult?(won: boolean): void;
   /** wyjście z automatu (gracz sam wyszedł albo mecz się skończył i wrócił do baru) */
-  onExit(): void;
+  onExit(result: 'win' | 'lose' | 'quit'): void;
 }
 
 export interface ArenaSession {
@@ -110,6 +116,7 @@ interface Runtime {
   closed: boolean;
   /** zegar gry (w treningu zatrzymuje się na pauzie) */
   clock: number;
+  result: 'win' | 'lose' | null;
 }
 let R: Runtime | null = null;
 
@@ -133,7 +140,7 @@ export function enterArena(o: ArenaStart): ArenaSession {
     o, duel: null as unknown as Duel, bot: null, last: performance.now(), t: now,
     yaw: 0, pitch: 0, keys: new Set(), mouse: false, wantWeapon: null, wantReload: false,
     kick: 0, flashUntil: 0, drawFrom: now, stepT: 0, foeStepT: 0, hurtUntil: 0, hitUntil: 0, headHit: false, deadT: 0,
-    prevWeapon: 'rifle', wasGround: true, countdown: -1, closed: false, clock: now,
+    prevWeapon: 'rifle', wasGround: true, countdown: -1, closed: false, clock: now, result: null,
   };
   R = run;
   const hooks = (forMe: boolean) => ({
@@ -150,11 +157,11 @@ export function enterArena(o: ArenaStart): ArenaSession {
       left: () => {},
     } : {}),
   });
-  run.duel = new Duel(o.side, hooks(true), now);
+  run.duel = new Duel(o.side, hooks(true), now, o.goal);
   if (!o.net) {
     const level = o.bot ?? 'normal';
     run.bot = { duel: null as unknown as Duel, brain: new BotBrain(level), toBot: [], toMe: [] };
-    run.bot.duel = new Duel((1 - o.side) as Side, hooks(false), now);
+    run.bot.duel = new Duel((1 - o.side) as Side, hooks(false), now, o.goal);
   }
   run.yaw = run.duel.me.yaw; run.pitch = 0;
   // widok
@@ -167,7 +174,10 @@ export function enterArena(o: ArenaStart): ArenaSession {
   $('#arOver').classList.add('hide');
   $('#arFoe').textContent = o.foeName;
   $('#arMe').textContent = o.myName;
-  $('#arVs').textContent = o.net ? `Pojedynek z: ${o.foeName}` : `Trening z botem (${BOT_LEVEL_NAMES[o.bot ?? 'normal']})`;
+  $('#arVs').textContent = o.auto ? `Pojedynek o życie z: ${o.foeName}. Przegrany strzela do siebie!`
+    : o.net ? `Pojedynek z: ${o.foeName}` : `Trening z botem (${BOT_LEVEL_NAMES[o.bot ?? 'normal']})`;
+  $('#arGoal').textContent = o.goal === 1 ? 'Wygrywa, kto pierwszy wygra rundę.' : `Wygrywa, kto pierwszy wygra ${o.goal ?? 5} rund.`;
+  $('#arQuit').textContent = o.auto ? 'Poddaj się (strzelasz do siebie)' : 'Wyjdź z automatu';
   $<HTMLInputElement>('#arSens').value = String(sens());
   renderer.toneMappingExposure = 1.0;
   showPause(true);
@@ -194,8 +204,9 @@ export function leaveArena(): void {
   const r = R;
   if (!r) return;
   if (!r.duel.ended) r.duel.quit();
+  if (!r.result) r.o.onResult?.(false); // wyjście w trakcie meczu = porażka
   closeRuntime();
-  r.o.onExit();
+  r.o.onExit(r.result ?? 'quit');
 }
 
 /** Trening: od nowa z tym samym botem. */
@@ -342,13 +353,18 @@ function onPhase(r: Runtime, m: MatchState, prev: MatchState | null): void {
     if (m.phase === 'over') {
       hud.msg('');
       const win = matchWinner(m) === mySide;
+      r.result = win ? 'win' : 'lose';
+      r.o.onResult?.(win);
       if (win) ASFX.win(); else ASFX.lose();
+      $('#arBack').classList.toggle('hide', !!r.o.auto);
+      if (r.o.auto) setTimeout(() => { if (R === r) leaveArena(); }, 3500);
       $('#arOverTitle').textContent = win ? 'Wygrana!' : 'Przegrana';
       $('#arOverScore').textContent = `${m.score[mySide]} : ${m.score[1 - mySide]}`;
       $('#arOverText').textContent = m.how === 'quit'
         ? (win ? `${foe} opuszcza automat. Wygrywasz walkowerem.` : 'Wyszedłeś z automatu.')
-        : win ? `Pokonujesz ${foe} w meczu do ${WIN_ROUNDS} wygranych.` : `${foe} wygrywa mecz do ${WIN_ROUNDS} wygranych.`;
-      $('#arAgain').classList.toggle('hide', !!r.o.net);
+        : r.o.auto ? (win ? `Wygrywasz pojedynek! ${foe} strzela do siebie.` : 'Przegrywasz pojedynek. Teraz ty strzelasz do siebie…')
+        : win ? `Pokonujesz ${foe} w meczu do ${m.goal} wygranych.` : `${foe} wygrywa mecz do ${m.goal} wygranych.`;
+      $('#arAgain').classList.toggle('hide', !!r.o.net || !!r.o.auto);
       $('#arOver').classList.remove('hide');
       $('#arPause').classList.add('hide');
       if (document.pointerLockElement) document.exitPointerLock();

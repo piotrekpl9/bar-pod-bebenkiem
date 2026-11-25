@@ -1,8 +1,8 @@
 // Wspólne typy logiki gry. Ten katalog nie zna DOM-u, three.js ani sieci.
 
 export type Rank = 'K' | 'Q' | 'A';
-/** J = joker, D = Diabeł, M = Lustro, X = Podwójny strzał */
-export type SpecialCard = 'J' | 'D' | 'M' | 'X';
+/** J = joker, D = Diabeł, M = Lustro, X = Podwójny strzał, P = Pojedynek (nie jest zagraniem, tylko wyzwaniem) */
+export type SpecialCard = 'J' | 'D' | 'M' | 'X' | 'P';
 export type Card = Rank | SpecialCard;
 
 export type Mode = 'classic' | 'special';
@@ -51,7 +51,7 @@ export type PrivateEvent =
 export type ViewEvent = GameEvent | PrivateEvent;
 
 /** Decyzja gracza w turze (indeksy kart na ręce). */
-export type Action = { type: 'play'; cards: number[] } | { type: 'liar' };
+export type Action = { type: 'play'; cards: number[] } | { type: 'liar' } | { type: 'duel'; card: number; target: number };
 
 export interface TurnRequest {
   canChallenge: boolean;

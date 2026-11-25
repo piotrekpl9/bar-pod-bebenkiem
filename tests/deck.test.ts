@@ -22,10 +22,11 @@ describe('talia', () => {
     for (const size of [4, 6, 8] as TableSize[]) expect(deckSize(size, 'classic')).toBe(size * 5);
   });
 
-  it('tryb specjalny dokłada po jednym Diable, Lustrze i Podwójnym strzale', () => {
+  it('tryb specjalny dokłada po jednym Diable, Lustrze, Podwójnym strzale i Pojedynku', () => {
     for (const size of [4, 6, 8] as TableSize[]) {
       const deck = buildDeck(size, 'special');
-      expect(deck).toHaveLength(size * 5 + 3);
+      expect(deck).toHaveLength(size * 5 + 4);
+      expect(count(deck, 'P')).toBe(1);
       expect(count(deck, 'D')).toBe(1);
       expect(count(deck, 'M')).toBe(1);
       expect(count(deck, 'X')).toBe(1);

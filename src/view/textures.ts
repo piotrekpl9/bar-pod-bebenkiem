@@ -51,7 +51,7 @@ export const wallTex = canvasTex(256, 256, (g: Ctx, w: number, h: number) => {
 });
 wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(8, 2);
 
-export const CARD_COL: Record<Card, string> = { K: '#8e1c1c', Q: '#1d3d8f', A: '#151515', J: '#6a1f8a', D: '#7a0d0d', M: '#2a5a7a', X: '#9a6208' };
+export const CARD_COL: Record<Card, string> = { K: '#8e1c1c', Q: '#1d3d8f', A: '#151515', J: '#6a1f8a', D: '#7a0d0d', M: '#2a5a7a', X: '#9a6208', P: '#7a1a1a' };
 export function faceTex(type: Card): THREE.CanvasTexture {
   return canvasTex(256, 360, (g: Ctx, w: number, h: number) => {
     g.fillStyle = '#efe3c8'; rr(g, 0, 0, w, h, 24); g.fill();
@@ -82,6 +82,14 @@ export function faceTex(type: Card): THREE.CanvasTexture {
       g.fillStyle = '#5a2a00'; g.font = 'bold 120px Georgia'; g.fillText('×2', w / 2, h / 2 - 30);
       for (const dx of [-30, 30]) { g.fillStyle = '#b07a20'; rr(g, w / 2 + dx - 12, h / 2 + 34, 24, 34, 4); g.fill(); g.fillStyle = '#7a4a10'; g.beginPath(); g.arc(w / 2 + dx, h / 2 + 34, 12, Math.PI, 0); g.fill(); }
       g.fillStyle = '#5a2a00'; g.font = 'bold 30px Georgia'; g.fillText('PODWÓJNY', w / 2, h - 86); g.fillText('STRZAŁ', w / 2, h - 54);
+    } else if (type === 'P') { // Pojedynek
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f1d3c8'); gr.addColorStop(1, '#c9776a');
+      g.fillStyle = gr; rr(g, 20, 20, w - 40, h - 40, 12); g.fill();
+      g.strokeStyle = '#4a1010'; g.lineWidth = 14; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(70, h / 2 - 110); g.lineTo(w - 70, h / 2 + 30); g.stroke(); // skrzyżowane rewolwery
+      g.beginPath(); g.moveTo(w - 70, h / 2 - 110); g.lineTo(70, h / 2 + 30); g.stroke();
+      g.fillStyle = '#4a1010'; for (const x of [62, w - 62]) { g.beginPath(); g.arc(x, h / 2 - 118, 20, 0, 7); g.fill(); }
+      g.font = 'bold 34px Georgia'; g.fillText('POJEDYNEK', w / 2, h - 78); g.font = 'bold 24px Georgia'; g.fillText('1 v 1', w / 2, h - 46);
     } else if (type === 'J') { star(g, w / 2, h / 2 - 20, 82, 34); g.fill(); g.font = 'bold 40px Georgia'; g.fillText('JOKER', w / 2, h - 68); }
     else {
       g.font = 'bold 180px Georgia'; g.fillText(type, w / 2, h / 2 + 10);

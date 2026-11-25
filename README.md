@@ -106,6 +106,14 @@ tests/         # testy core (w tym setki symulowanych partii)
 
 Workflow `.github/workflows/pages.yml` przy każdym pushu na `main` lub `master` sprawdza typy, uruchamia testy, buduje grę i publikuje ją na GitHub Pages (w ustawieniach repo: **Settings → Pages → Source: GitHub Actions**). Przy pull requestach tylko sprawdza.
 
+## Karta ⚔️ Pojedynek (tryb „Specjalne karty”)
+
+Dodatkowa karta w talii (jedna). To nie jest zagranie, tylko **wyzwanie**: w swojej turze zaznaczasz ją (zawsze samą), klikasz „⚔️ Wyzwij…” i wskazujesz żywego przeciwnika. Wyzwany **nie może odmówić**. Obaj lądują na arenie automatu na **jedną rundę** (kto pierwszy wygra rundę), a **przegrany strzela do siebie** z rewolweru. Potem wyzywający gra dalej swoją turę.
+
+- Człowiek kontra bot: walczysz z botem na normalnym poziomie. Bot kontra bot: losowanie.
+- Poddanie się, wyjście albo rozłączenie w trakcie to przegrana. Gdyby ktoś zawiesił mecz, po 4 minutach wygrywa losowy.
+- Karty Pojedynek nie da się zagrać jako „króla/damę/asa”, więc nie trafia na stos i nie jest sprawdzana jako kłamstwo. Boty używają jej same.
+
 ## Automat 1v1
 
 W barze stoi automat (przy prawej ścianie, a także przycisk 🕹️ w rogu i w poczekalni). To strzelanka FPS 1v1 na autorskiej, pustynnej arenie „Piaskowy Plac” – mapa jest symetryczna, więc obie strony mają równe szanse.

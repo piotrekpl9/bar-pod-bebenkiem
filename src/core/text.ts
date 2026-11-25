@@ -13,7 +13,7 @@ export const FULL: Record<Rank, string> = { K: 'KRÓLE', Q: 'DAMY', A: 'ASY' };
 /** „Dwie damy.” – to, co gracz mówi przy zagraniu n kart. */
 export const claimText = (t: Rank, n: number): string => `${NUMS[t][n - 1]} ${NAMES[t][n - 1]}.`;
 
-const LABELS: Partial<Record<Card, string>> = { J: 'Joker', D: 'Diabeł', M: 'Lustro', X: 'Podwójny strzał' };
+const LABELS: Partial<Record<Card, string>> = { J: 'Joker', D: 'Diabeł', M: 'Lustro', X: 'Podwójny strzał', P: 'Pojedynek' };
 export const cardLabel = (c: Card): string => LABELS[c] ?? c;
 
 export const SPECIAL_DESC: Partial<Record<Card, string>> = {
@@ -21,12 +21,13 @@ export const SPECIAL_DESC: Partial<Record<Card, string>> = {
   D: 'Diabeł: liczy się jak prawdziwa karta. Odkryty = strzelają wszyscy oprócz tego, kto go zagrał.',
   M: 'Lustro: liczy się jak prawdziwa karta. Odkryte = kara odbija się na oskarżyciela.',
   X: 'Podwójny strzał: zawsze jest kłamstwem. Odkryty = przegrany strzela dwa razy.',
+  P: 'Pojedynek: zamiast zagrania wyzywasz kogoś. Walczycie 1v1 na automacie, a przegrany strzela do siebie.',
 };
 
 export function deckDesc(size: TableSize, mode: Mode): string {
   const { per, jokers } = DECKS[size];
   const sp = mode === 'special';
-  return `Talia (${deckSize(size, mode)}): ${per}×K · ${per}×Q · ${per}×A · ${jokers}×Joker` + (sp ? ' · Diabeł · Lustro · ×2' : '');
+  return `Talia (${deckSize(size, mode)}): ${per}×K · ${per}×Q · ${per}×A · ${jokers}×Joker` + (sp ? ' · Diabeł · Lustro · ×2 · Pojedynek' : '');
 }
 
 /** „4 osoby”, „6 osób”. */

@@ -13,7 +13,7 @@ export const DECKS: Record<TableSize, { per: number; jokers: number }> = {
 };
 
 /** Specjalne karty dokładane w trybie „Specjalne karty” (po jednej). */
-export const SPECIAL_EXTRA = ['D', 'M', 'X'] as const;
+export const SPECIAL_EXTRA = ['D', 'M', 'X', 'P'] as const;
 
 export const TURN_MS: Record<TableSize, number> = { 4: 60000, 6: 45000, 8: 40000 };
 

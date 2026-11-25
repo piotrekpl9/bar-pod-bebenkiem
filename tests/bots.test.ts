@@ -11,8 +11,10 @@ describe('bot zagrywa', () => {
     const rng = seededRng(42);
     for (let i = 0; i < 10000; i++) {
       const hand = shuffle(buildDeck(6, 'special'), rng).slice(0, 1 + Math.floor(rng() * 5));
+      if (hand.every(c => c === 'P')) continue; // sama karta Pojedynek: bot wyzywa, nie zagrywa
       const play = chooseBotPlay(hand, 'K', TRAITS.mustache, rng);
       expect(isValidPlay(play, hand.length)).toBe(true);
+      expect(play.every(k => hand[k] !== 'P')).toBe(true);
     }
   });
 

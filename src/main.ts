@@ -179,6 +179,7 @@ initArcade({
   send: d => (host ? host.arc(d) : client?.arc(d)),
   // automat działa między partiami: w menu, poczekalni i na ekranie końca gry
   cardGameRunning: () => !anyScreen(),
+  seatName: i => V.seats[i]?.name ?? 'Gracz',
 });
 setFrameHook(arenaFrame);
 
