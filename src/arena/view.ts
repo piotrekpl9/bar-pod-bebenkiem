@@ -10,7 +10,7 @@ import { Duel, IDLE, type DuelInput, type DuelMsg, type ShotInfo } from './duel'
 import { MAP } from './map';
 import { matchWinner, type MatchState, type Side } from './match';
 import { makeSoldier, makeViewModel, poseSoldier, type Soldier, type ViewModel } from './models';
-import { lookDir, speedOf } from './physics';
+import { EYE_CROUCH, EYE_STAND, lookDir, speedOf } from './physics';
 import { clearLine, headCenter, rayMap, type V3 } from './ray';
 import { ASFX } from './sfx';
 import { WEAPONS, currentSpread, type WeaponId } from './weapons';
@@ -414,6 +414,7 @@ let lastW = 0, lastH = 0;
 /** Wołane przez pętlę gry. Zwraca true, gdy arena przejęła klatkę. */
 export function arenaFrame(nowMs: number): boolean {
   const r = R;
+  if (!r && Wt && Wt.pov >= 0) return watchFrame(nowMs);
   if (!r || !world) return false;
   const locked = document.pointerLockElement === canvas;
   const realDt = Math.min(0.05, Math.max(0, (nowMs - r.last) / 1000));
@@ -534,5 +535,102 @@ export function arenaFrame(nowMs: number): boolean {
   renderer.clearDepth();
   renderer.render(vm.scene, vm.cam);
   renderer.autoClear = true;
+  return true;
+}
+
+// ---------- widz: podgląd cudzego pojedynku z perspektywy zawodnika ----------
+interface WFighter {
+  x: number; y: number; z: number; yaw: number; pitch: number;
+  tx: number; ty: number; tz: number; tyaw: number; tpitch: number;
+  crouch: boolean; weapon: WeaponId; hp: number; alive: boolean; speed: number; eye: number; seen: boolean;
+}
+interface Watch { pov: -1 | 0 | 1; f: [WFighter, WFighter]; last: number }
+let Wt: Watch | null = null;
+
+const wBlank = (): WFighter => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tpitch: 0, crouch: false, weapon: 'rifle', hp: 100, alive: true, speed: 0, eye: EYE_STAND, seen: false });
+
+export const watching = (): boolean => !!Wt && Wt.pov >= 0;
+
+/** Zaczyna podgląd pojedynku (domyślnie bez widoku 3D: pov = −1). */
+export function watchStart(): void {
+  watchStop();
+  Wt = { pov: -1, f: [wBlank(), wBlank()], last: performance.now() };
+}
+
+export function watchStop(): void {
+  if (!Wt) return;
+  const was = Wt.pov >= 0;
+  Wt = null;
+  document.body.classList.remove('in-watch');
+  if (soldiers && !R) for (const s of soldiers) s.root.visible = false;
+  if (was && !R) renderer.toneMappingExposure = 1.15;
+}
+
+/** −1 = tylko panel z góry, 0/1 = oczy zawodnika. */
+export function watchSetPov(p: -1 | 0 | 1): void {
+  if (!Wt || R) return;
+  if (p >= 0) { initAudio(); ensureWorld(); renderer.toneMappingExposure = 1.0; }
+  else if (Wt.pov >= 0) { renderer.toneMappingExposure = 1.15; if (soldiers) for (const s of soldiers) s.root.visible = false; }
+  Wt.pov = p;
+  document.body.classList.toggle('in-watch', p >= 0);
+}
+
+export function watchFeed(i: 0 | 1, m: DuelMsg): void {
+  if (!Wt) return;
+  const f = Wt.f[i];
+  switch (m.k) {
+    case 'st':
+      f.tx = m.p[0]; f.ty = m.p[1]; f.tz = m.p[2]; f.tyaw = m.a[0]; f.tpitch = m.a[1];
+      f.crouch = !!m.c; f.weapon = m.w ? 'pistol' : 'rifle'; f.hp = m.hp; f.alive = m.hp > 0; f.speed = m.v;
+      if (!f.seen) { f.x = f.tx; f.y = f.ty; f.z = f.tz; f.yaw = f.tyaw; f.pitch = f.tpitch; f.seen = true; }
+      break;
+    case 'dead': f.alive = false; f.hp = 0; break;
+    case 'fire':
+      if (Wt.pov >= 0 && world) {
+        const t = performance.now() / 1000;
+        tracer(m.o, m.e, t);
+        const dist = Math.hypot(m.o[0] - cam.position.x, m.o[2] - cam.position.z);
+        const vol = Math.max(0.12, 1 / (1 + dist / 10));
+        if (m.w === 0) ASFX.rifle(vol); else ASFX.pistol(vol);
+      }
+      break;
+    default:
+  }
+}
+
+function watchFrame(nowMs: number): boolean {
+  const w = Wt;
+  if (!w || !world || !soldiers) return false;
+  const dt = Math.min(0.05, Math.max(0, (nowMs - w.last) / 1000));
+  w.last = nowMs;
+  const t = nowMs / 1000;
+  if (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH) {
+    lastW = canvas.clientWidth; lastH = canvas.clientHeight;
+    cam.aspect = lastW / Math.max(1, lastH); cam.updateProjectionMatrix();
+  }
+  const k = 1 - Math.exp(-dt * 16);
+  w.f.forEach((f, i) => {
+    if (Math.hypot(f.tx - f.x, f.tz - f.z) > 4) { f.x = f.tx; f.y = f.ty; f.z = f.tz; }
+    f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; f.z += (f.tz - f.z) * k;
+    let dy = f.tyaw - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    f.yaw += dy * k; f.pitch += (f.tpitch - f.pitch) * k;
+    f.eye += ((f.crouch ? EYE_CROUCH : EYE_STAND) - f.eye) * Math.min(1, dt * 14);
+    const s = soldiers![i];
+    s.root.visible = f.seen && w.pov !== i;
+    poseSoldier(s, f, dt);
+  });
+  const p = w.f[w.pov as 0 | 1];
+  cam.position.set(p.x, p.alive ? p.y + p.eye : p.y + 0.4, p.z);
+  cam.rotation.set(p.pitch, p.yaw, p.alive ? 0 : 0.5);
+  for (const tr of tracers) if (tr.line.visible && tr.until < t) tr.line.visible = false;
+  for (const f of puffs) {
+    if (!f.s.visible) continue;
+    const kk = (t - f.t0) / f.life;
+    if (kk >= 1) { f.s.visible = false; continue; }
+    f.s.scale.setScalar(f.grow * (0.4 + kk * 1.6));
+    f.s.material.opacity = (1 - kk) * 0.7;
+  }
+  renderer.autoClear = true;
+  renderer.render(world.scene, cam);
   return true;
 }

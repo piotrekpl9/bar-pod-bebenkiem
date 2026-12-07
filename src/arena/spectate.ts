@@ -4,6 +4,7 @@
 import { $ } from '../ui/dom';
 import type { ArcMsg } from '../net/protocol';
 import { sanitizeDuelMsg } from './duel';
+import { watchFeed, watchSetPov, watchStart, watchStop } from './view';
 import { MAP, BOUNDS, type Mat } from './map';
 import { MAX_HP } from './weapons';
 
@@ -32,6 +33,8 @@ export function spectate(d: Extract<ArcMsg, { k: 'sw' | 'sp' | 'se' }>): void {
   if (d.k === 'sw') {
     seats = [d.a, d.b]; f = [blank(), blank()]; score = [0, 0]; shots = [];
     $('#specA').textContent = d.an; $('#specB').textContent = d.bn;
+    $('#specBA').textContent = `👁 ${d.an}`; $('#specBB').textContent = `👁 ${d.bn}`;
+    watchStart(); pov(-1);
     $('#specGoal').textContent = `Pojedynek do ${d.goal} wygranych rund`;
     show(true); paintScore();
     return;
@@ -42,6 +45,7 @@ export function spectate(d: Extract<ArcMsg, { k: 'sw' | 'sp' | 'se' }>): void {
   if (!m) return;
   const i: 0 | 1 | -1 = d.s === seats[0] ? 0 : d.s === seats[1] ? 1 : -1;
   if (i === -1) return;
+  watchFeed(i, m);
   switch (m.k) {
     case 'st': Object.assign(f[i], { x: m.p[0], z: m.p[2], yaw: m.a[0], hp: m.hp, alive: m.hp > 0, round: m.r }); break;
     case 'fire': shots.push({ a: [m.o[0], m.o[2]], b: [m.e[0], m.e[2]], t: performance.now() }); break;
@@ -60,6 +64,7 @@ function show(v: boolean): void {
   on = v;
   clearTimeout(hideTimer);
   $('#spec').classList.toggle('hide', !v);
+  if (!v) watchStop();
   cancelAnimationFrame(raf);
   if (v) { const c = cv(); c.width = W; c.height = H; loop(); }
 }
@@ -97,3 +102,13 @@ function draw(): void {
     g.globalAlpha = 1;
   });
 }
+
+function pov(p: -1 | 0 | 1): void {
+  watchSetPov(p);
+  $('#specBA').classList.toggle('on', p === 0);
+  $('#specBB').classList.toggle('on', p === 1);
+  $('#specBM').classList.toggle('on', p === -1);
+}
+$('#specBA').addEventListener('click', () => pov(0));
+$('#specBB').addEventListener('click', () => pov(1));
+$('#specBM').addEventListener('click', () => pov(-1));
