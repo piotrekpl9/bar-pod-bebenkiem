@@ -146,7 +146,7 @@ export function enterArena(o: ArenaStart): ArenaSession {
     kick: 0, flashUntil: 0, drawFrom: now, stepT: 0, foeStepT: 0, hurtUntil: 0, hitUntil: 0, headHit: false, deadT: 0,
     prevWeapon: 'rifle', wasGround: true, countdown: -1, closed: false, clock: now, result: null,
   };
-  R = run;
+  R = run; ffAt = 0;
   const hooks = (forMe: boolean) => ({
     send: (m: DuelMsg) => {
       o.tap?.(!forMe, m);
@@ -182,7 +182,7 @@ export function enterArena(o: ArenaStart): ArenaSession {
   $('#arVs').textContent = o.auto ? `Pojedynek o życie z: ${o.foeName}. Przegrany strzela do siebie!`
     : o.net ? `Pojedynek z: ${o.foeName}` : `Trening z botem (${BOT_LEVEL_NAMES[o.bot ?? 'normal']})`;
   $('#arGoal').textContent = o.goal === 1 ? 'Wygrywa, kto pierwszy wygra rundę.' : `Wygrywa, kto pierwszy wygra ${o.goal ?? 5} rund.`;
-  $('#arQuit').textContent = o.auto ? 'Poddaj się (strzelasz do siebie)' : 'Wyjdź z automatu';
+  $('#arQuit').textContent = o.auto ? '🏳️ FF – poddaj się (strzelasz do siebie)' : 'Wyjdź z automatu';
   $<HTMLInputElement>('#arSens').value = String(sens());
   renderer.toneMappingExposure = 1.0;
   showPause(true);
@@ -223,6 +223,7 @@ function restartBot(): void {
 
 // ---------- sterowanie ----------
 let inputBound = false;
+let ffAt = 0;
 function bindInput(): void {
   if (inputBound) return;
   inputBound = true;
@@ -253,6 +254,13 @@ function bindInput(): void {
     if (c === 'Digit2') R.wantWeapon = 'pistol';
     if (c === 'KeyQ') R.wantWeapon = R.duel.me.arms.cur === 'rifle' ? 'pistol' : 'rifle';
     if (c === 'KeyR') R.wantReload = true;
+    if (c === 'KeyF' && !e.repeat) {
+      const now = performance.now();
+      if (now - ffAt < 3000) { ffAt = 0; leaveArena(); return; }
+      ffAt = now;
+      hud.msg(R.o.auto ? 'Poddać się? Naciśnij F jeszcze raz (FF)' : 'Wyjść? Naciśnij F jeszcze raz', R.o.auto ? 'Przegrasz pojedynek i strzelisz do siebie.' : '');
+      setTimeout(() => { if (R && ffAt && performance.now() - ffAt >= 2900) { ffAt = 0; hud.msg(''); } }, 3000);
+    }
     if (['Space', 'Tab'].includes(c)) e.preventDefault();
   });
   window.addEventListener('keyup', e => { R?.keys.delete(e.code); });
