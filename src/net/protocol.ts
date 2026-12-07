@@ -19,8 +19,6 @@ export interface LobbyInfo {
 
 /** Automat 1v1: zaproszenia, odpowiedzi i wiadomości pojedynku (host tylko je przekazuje). */
 export type ArcMsg =
-  | { k: 'inv'; to: number }
-  | { k: 'ans'; to: number; ok: boolean }
   | { k: 'd'; to: number; m: unknown }
   /** „gram na automacie” (vs = miejsce przeciwnika, −1 = bot, null = wyszedłem) */
   | { k: 'in'; vs: number | null }
@@ -36,8 +34,6 @@ export function sanitizeArc(d: unknown): ArcMsg | null {
   const o = d as Record<string, unknown>;
   const seat = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 8;
   switch (o.k) {
-    case 'inv': return seat(o.to) ? { k: 'inv', to: o.to } : null;
-    case 'ans': return seat(o.to) ? { k: 'ans', to: o.to, ok: !!o.ok } : null;
     case 'd': return seat(o.to) ? { k: 'd', to: o.to, m: o.m } : null;
     case 'in': return { k: 'in', vs: seat(o.vs) || o.vs === -1 ? (o.vs as number) : null };
     case 'stop': return { k: 'stop' };

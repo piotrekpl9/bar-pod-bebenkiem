@@ -316,7 +316,6 @@ export class HostSession implements EngineIO {
     }
     if (d.k === 'stop' || d.k === 'go') return; // to wysyła tylko host
     if (d.k === 'res') { this.duelResult(from, d.won); return; }
-    if (d.k === 'inv' && this.running) return;
     const to = this.slots[d.to];
     if (!to || to.isBot || d.to === from) return;
     this.arcDeliver(d.to, from, d);

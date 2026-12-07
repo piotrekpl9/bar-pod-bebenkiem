@@ -135,7 +135,7 @@
 
 /* Automat 1v1 */
 body.in-arena #top,body.in-arena #bottom,body.in-arena #labels,body.in-arena #vignette,body.in-arena #danger,body.in-arena #flash,
-body.in-arena .screen,body.in-arena #corner,body.in-arena #tvBox,body.in-arena #rulesBox,body.in-arena #arcBox,body.in-arena #arcInvite{display:none!important}
+body.in-arena .screen,body.in-arena #corner,body.in-arena #tvBox,body.in-arena #rulesBox,body.in-arena #arcBox{display:none!important}
 #arena{position:fixed;inset:0;z-index:20;pointer-events:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
 #arena .ar-panel{pointer-events:auto}
 #arCross{--gap:6px;position:absolute;left:50%;top:50%;width:0;height:0}
@@ -190,10 +190,6 @@ body.in-arena .screen,body.in-arena #corner,body.in-arena #tvBox,body.in-arena #
 .arc-person i{font-style:normal;opacity:.7;font-size:12px}
 .arc-empty{opacity:.7}
 .arc-open{font-size:15px!important;padding:8px 16px!important;margin-top:4px}
-#arcInvite{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:16;background:rgba(20,10,6,.96);border:1px solid #ffc95e;border-radius:14px;padding:14px 18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.7);max-width:calc(100vw - 30px)}
-#arcInvTxt{font-weight:700;margin-bottom:10px}
-#arcInvite .row{margin:0}
-#arcInvite .act{font-size:16px;padding:9px 16px}
 
 /* Wybór przeciwnika do pojedynku */
 #duelPick{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:9;background:rgba(20,10,6,.96);border:1px solid #ffc95e;border-radius:14px;padding:14px 18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.7);max-width:calc(100vw - 30px)}

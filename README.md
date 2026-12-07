@@ -120,7 +120,7 @@ W barze stoi automat (przy prawej ścianie, a także przycisk 🕹️ w rogu i w
 
 - **Mecz** do 5 wygranych rund, 100 s na rundę. Po czasie punkt dostaje ten, kto ma więcej zdrowia.
 - **Sterowanie**: WASD, mysz, LPM strzał, spacja skok, C kucanie, Shift cichy chód, 1/2/Q/kółko zmiana broni, R przeładowanie. Karabin (seria) i pistolet (kliknięcia), strzał w głowę zabija karabinem jednym trafieniem.
-- **Z botem** (łatwy/normalny/trudny) – gra staje na pauzie przy Esc. **Z kolegą** – wyzwanie z listy ludzi w pokoju; mecz z człowiekiem trwa dalej mimo Esc.
+- **Z botem** (łatwy/normalny/trudny) – trening; gra staje na pauzie przy Esc. Pojedynki z ludźmi toczą się **wyłącznie przez kartę ⚔️ Pojedynek** (w menu automatu nie ma wyzywania kolegów); taki mecz trwa dalej mimo Esc.
 - Automat działa między partiami w karty. Host, który kliknie Start, gdy ktoś gra, dostaje ostrzeżenie; drugie kliknięcie wyciąga wszystkich z automatu.
 - Wyjście albo rozłączenie przeciwnika daje wygraną walkowerem.
 - Kod: `src/arena/` (logika bez grafiki – `duel.ts`, `physics.ts`, `ray.ts`, `weapons.ts`, `match.ts`, `bot.ts`, `nav.ts` – jest w `tests/arena.test.ts`; widok – `view.ts`, `world.ts`, `models.ts`). Każdy gracz liczy własny ruch i strzały, o śmierci decyduje trafiony, o wyniku rundy – wyzywający.
