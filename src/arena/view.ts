@@ -29,6 +29,8 @@ export interface ArenaStart {
   auto?: boolean;
   /** mecz się skończył (wygrałem / przegrałem) */
   onResult?(won: boolean): void;
+  /** stan meczu po każdej rundzie (mój wynik, wynik rywala) */
+  onScore?(mine: number, foe: number): void;
   /** wyjście z automatu (gracz sam wyszedł albo mecz się skończył i wrócił do baru) */
   onExit(result: 'win' | 'lose' | 'quit'): void;
 }
@@ -345,6 +347,7 @@ function onPhase(r: Runtime, m: MatchState, prev: MatchState | null): void {
   } else if (m.phase === 'end' || m.phase === 'over') {
     const w = m.last;
     const how = m.how === 'time' ? 'Koniec czasu – wygrywa ten, kto ma więcej zdrowia.' : '';
+    r.o.onScore?.(m.score[mySide], m.score[1 - mySide]);
     if (m.phase === 'end') {
       if (w === mySide) { hud.msg('Wygrywasz rundę!', how); }
       else if (w === -1) hud.msg('Remis', 'Nikt nie dostaje punktu.');

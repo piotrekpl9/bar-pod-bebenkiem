@@ -78,6 +78,7 @@ function startMandatory(d: Extract<ArcMsg, { k: 'go' }>): void {
     net: foe >= 0 ? { send: m => n.send({ k: 'd', to: foe, m }) } : null,
     bot: 'normal', goal: d.goal, auto: true,
     onResult: report,
+    onScore: (mine, foe) => n.send({ k: 'sc', mine, foe }),
     onExit: () => { session = null; foeSeat = -1; report(false); },
   });
 }

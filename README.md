@@ -109,7 +109,7 @@ Workflow `.github/workflows/pages.yml` przy każdym pushu na `main` lub `master`
 
 ## Karta ⚔️ Pojedynek (tryb „Specjalne karty”)
 
-Dodatkowa karta w talii (jedna). To nie jest zagranie, tylko **wyzwanie**: w swojej turze zaznaczasz ją (zawsze samą), klikasz „⚔️ Wyzwij…” i wskazujesz żywego przeciwnika. Wyzwany **nie może odmówić**. Obaj lądują na arenie automatu na **jedną rundę** (kto pierwszy wygra rundę), a **przegrany strzela do siebie** z rewolweru. Potem wyzywający gra dalej swoją turę.
+Dodatkowa karta w talii (jedna). To nie jest zagranie, tylko **wyzwanie**: w swojej turze zaznaczasz ją (zawsze samą), klikasz „⚔️ Wyzwij…” i wskazujesz żywego przeciwnika. Wyzwany **nie może odmówić**. Obaj lądują na arenie automatu w meczu **best of 3** (do 2 wygranych rund), a **przegrany strzela do siebie** z rewolweru. Reszta stołu widzi na bieżąco wynik pojedynku w komunikatach. Potem wyzywający gra dalej swoją turę.
 
 - Człowiek kontra bot: walczysz z botem na normalnym poziomie. Bot kontra bot: losowanie.
 - Poddanie się, wyjście albo rozłączenie w trakcie to przegrana. Gdyby ktoś zawiesił mecz, po 4 minutach wygrywa losowy.

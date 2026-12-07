@@ -27,7 +27,9 @@ export type ArcMsg =
   /** host → gracz: pojedynek z karty. foe = miejsce przeciwnika (−1 = bot), side 0 = wyzywający */
   | { k: 'go'; foe: number; side: 0 | 1; goal: number }
   /** gracz → host: wynik pojedynku z karty */
-  | { k: 'res'; won: boolean };
+  | { k: 'res'; won: boolean }
+  /** gracz → host: stan meczu w pojedynku z karty (do podglądu dla reszty stołu) */
+  | { k: 'sc'; mine: number; foe: number };
 
 export function sanitizeArc(d: unknown): ArcMsg | null {
   if (!d || typeof d !== 'object') return null;
@@ -41,6 +43,10 @@ export function sanitizeArc(d: unknown): ArcMsg | null {
       const foe = o.foe, side = o.side, goal = o.goal;
       if (!(Number.isInteger(foe) && (foe as number) >= -1 && (foe as number) < 8) || (side !== 0 && side !== 1) || !(Number.isInteger(goal) && (goal as number) >= 1 && (goal as number) <= 9)) return null;
       return { k: 'go', foe: foe as number, side, goal: goal as number };
+    }
+    case 'sc': {
+      const ok = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 9;
+      return ok(o.mine) && ok(o.foe) ? { k: 'sc', mine: o.mine as number, foe: o.foe as number } : null;
     }
     case 'res': return { k: 'res', won: !!o.won };
     default: return null;

@@ -39,6 +39,9 @@ interface ConnMeta { seat: number | null; lastSeen: number }
 
 const PING_MS = 2500, DEAD_MS = 10000;
 
+/** Pojedynek z karty ⚔️ to mecz do 2 wygranych rund (best of 3). */
+const DUEL_GOAL = 2;
+
 export class HostSession implements EngineIO {
   slots: (HostSlot | null)[] = [];
   engine: GameEngine<HostSlot> | null = null;
@@ -317,13 +320,14 @@ export class HostSession implements EngineIO {
     }
     if (d.k === 'stop' || d.k === 'go') return; // to wysyła tylko host
     if (d.k === 'res') { this.duelResult(from, d.won); return; }
+    if (d.k === 'sc') { this.duelScore(from, d.mine, d.foe); return; }
     const to = this.slots[d.to];
     if (!to || to.isBot || d.to === from) return;
     this.arcDeliver(d.to, from, d);
   }
 
   // ----- pojedynek z karty (obowiązkowy) -----
-  private duelState: { a: number; b: number; done: (winner: number) => void } | null = null;
+  private duelState: { a: number; b: number; done: (winner: number) => void; score?: string } | null = null;
 
   /** Silnik: pojedynek `a` (wyzywający) kontra `b`. Człowiek z botem gra z botem, bot z botem – losowanie. */
   duel(a: number, b: number): Promise<number> {
@@ -341,10 +345,23 @@ export class HostSession implements EngineIO {
       this.duelState = { a, b, done: finish };
       if (sa.isBot && sb.isBot) { this.duelState = null; setTimeout(() => finish(Math.random() < 0.5 ? a : b), 1500); return; }
       const go = (me: number, foe: number, side: 0 | 1, foeIsBot: boolean) =>
-        this.arcDeliver(me, foe, { k: 'go', foe: foeIsBot ? -1 : foe, side, goal: 1 });
+        this.arcDeliver(me, foe, { k: 'go', foe: foeIsBot ? -1 : foe, side, goal: DUEL_GOAL });
       if (!sa.isBot) go(a, b, 0, sb.isBot);
       if (!sb.isBot) go(b, a, sa.isBot ? 0 : 1, sa.isBot);
     });
+  }
+
+  /** Podgląd dla reszty stołu: wynik pojedynku (bo3) jako komunikat. Obaj gracze raportują, host pokazuje każdą zmianę raz. */
+  private duelScore(from: number, mine: number, foe: number): void {
+    const d = this.duelState;
+    if (!d || (from !== d.a && from !== d.b) || !this.running) return;
+    const [sa, sb] = from === d.a ? [mine, foe] : [foe, mine];
+    const key = `${sa}:${sb}`;
+    if (d.score === key || (sa === 0 && sb === 0)) return;
+    d.score = key;
+    const A = this.slots[d.a], B = this.slots[d.b];
+    if (!A || !B) return;
+    this.emit({ t: 'info', text: `⚔️ Pojedynek (do ${DUEL_GOAL}): ${A.name} ${sa} : ${sb} ${B.name}`, st: this.engine!.publicState() });
   }
 
   private duelResult(from: number, won: boolean): void {
