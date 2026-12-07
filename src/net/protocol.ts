@@ -29,7 +29,15 @@ export type ArcMsg =
   /** gracz → host: wynik pojedynku z karty */
   | { k: 'res'; won: boolean }
   /** gracz → host: stan meczu w pojedynku z karty (do podglądu dla reszty stołu) */
-  | { k: 'sc'; mine: number; foe: number };
+  | { k: 'sc'; mine: number; foe: number }
+  /** gracz → host: wiadomość walki z botem (bot = od bota) do podglądu dla widzów */
+  | { k: 'rl'; bot: boolean; m: unknown }
+  /** host → widz: pojedynek się zaczyna (miejsca i imiona zawodników) */
+  | { k: 'sw'; a: number; b: number; an: string; bn: string; goal: number }
+  /** host → widz: pojedynek się skończył */
+  | { k: 'se' }
+  /** host → widz: wiadomość walki od zawodnika z miejsca `s` */
+  | { k: 'sp'; s: number; m: unknown };
 
 export function sanitizeArc(d: unknown): ArcMsg | null {
   if (!d || typeof d !== 'object') return null;
@@ -48,6 +56,14 @@ export function sanitizeArc(d: unknown): ArcMsg | null {
       const ok = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 9;
       return ok(o.mine) && ok(o.foe) ? { k: 'sc', mine: o.mine as number, foe: o.foe as number } : null;
     }
+    case 'rl': return { k: 'rl', bot: !!o.bot, m: o.m };
+    case 'sw': {
+      const nm = (v: unknown) => (typeof v === 'string' ? v.slice(0, 24) : '');
+      if (!seat(o.a) || !seat(o.b) || !Number.isInteger(o.goal)) return null;
+      return { k: 'sw', a: o.a, b: o.b, an: nm(o.an), bn: nm(o.bn), goal: Math.max(1, Math.min(9, o.goal as number)) };
+    }
+    case 'se': return { k: 'se' };
+    case 'sp': return Number.isInteger(o.s) && (o.s as number) >= -1 && (o.s as number) < 8 ? { k: 'sp', s: o.s as number, m: o.m } : null;
     case 'res': return { k: 'res', won: !!o.won };
     default: return null;
   }

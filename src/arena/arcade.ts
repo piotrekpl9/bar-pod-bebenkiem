@@ -4,6 +4,7 @@ import { $, status, store } from '../ui/dom';
 import type { ArcMsg, LobbyInfo } from '../net/protocol';
 import { setArcadeBusy } from '../view/bar';
 import type { BotLevel } from './bot';
+import { spectate } from './spectate';
 import { enterArena, inArena, type ArenaSession } from './view';
 
 export interface ArcadeNet {
@@ -79,6 +80,7 @@ function startMandatory(d: Extract<ArcMsg, { k: 'go' }>): void {
     bot: 'normal', goal: d.goal, auto: true,
     onResult: report,
     onScore: (mine, foe) => n.send({ k: 'sc', mine, foe }),
+    tap: foe < 0 ? (fromBot, m) => n.send({ k: 'rl', bot: fromBot, m }) : undefined,
     onExit: () => { session = null; foeSeat = -1; report(false); },
   });
 }
@@ -95,6 +97,9 @@ export function arcadeReceive(from: number, d: ArcMsg): void {
       return;
     case 'go':
       startMandatory(d);
+      return;
+    case 'sw': case 'sp': case 'se':
+      if (!inArena()) spectate(d);
       return;
     default:
   }

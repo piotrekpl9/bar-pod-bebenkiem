@@ -11,6 +11,7 @@ import { shuffle } from '../core/rng';
 import { isValidPlay } from '../core/rules';
 import { people } from '../core/text';
 import type { Action, Card, GameEvent, Kind, Mode, TableSize, TurnRequest } from '../core/types';
+import { sanitizeDuelMsg } from '../arena/duel';
 import { sleep } from '../ui/dom';
 import { drained, handleEvent, setGaze, type PlayerAction } from '../view/game-view';
 import { cleanName, genCode, isMsg, newToken, peerOptions, roomPeerId, sanitizeArc, type ArcMsg, type ClientMsg, type HostMsg, type LobbyInfo } from './protocol';
@@ -318,11 +319,18 @@ export class HostSession implements EngineIO {
       this.broadcastLobby();
       return;
     }
-    if (d.k === 'stop' || d.k === 'go') return; // to wysyła tylko host
+    if (d.k === 'stop' || d.k === 'go' || d.k === 'sw' || d.k === 'se' || d.k === 'sp') return; // to wysyła tylko host
+    if (d.k === 'rl') {
+      const ds = this.duelState;
+      if (ds && (from === ds.a || from === ds.b)) this.spectate(d.bot ? (from === ds.a ? ds.b : ds.a) : from, d.m);
+      return;
+    }
     if (d.k === 'res') { this.duelResult(from, d.won); return; }
     if (d.k === 'sc') { this.duelScore(from, d.mine, d.foe); return; }
     const to = this.slots[d.to];
     if (!to || to.isBot || d.to === from) return;
+    const ds = this.duelState;
+    if (ds && ((from === ds.a && d.to === ds.b) || (from === ds.b && d.to === ds.a))) this.spectate(from, d.m);
     this.arcDeliver(d.to, from, d);
   }
 
@@ -337,13 +345,16 @@ export class HostSession implements EngineIO {
       let over = false;
       const finish = (winner: number) => {
         if (over) return;
-        over = true; clearTimeout(timer); this.duelState = null;
+        over = true; clearTimeout(timer);
+        this.toSpectators({ k: 'se' });
+        this.duelState = null;
         // dajemy przegranemu i wygranemu czas na powrót ze strzelnicy do stołu
         setTimeout(() => res(winner), sa.isBot && sb.isBot ? 800 : 4200);
       };
       const timer = window.setTimeout(() => finish(Math.random() < 0.5 ? a : b), 240000);
       this.duelState = { a, b, done: finish };
       if (sa.isBot && sb.isBot) { this.duelState = null; setTimeout(() => finish(Math.random() < 0.5 ? a : b), 1500); return; }
+      this.toSpectators({ k: 'sw', a, b, an: sa.name, bn: sb.name, goal: DUEL_GOAL });
       const go = (me: number, foe: number, side: 0 | 1, foeIsBot: boolean) =>
         this.arcDeliver(me, foe, { k: 'go', foe: foeIsBot ? -1 : foe, side, goal: DUEL_GOAL });
       if (!sa.isBot) go(a, b, 0, sb.isBot);
@@ -352,6 +363,21 @@ export class HostSession implements EngineIO {
   }
 
   /** Podgląd dla reszty stołu: wynik pojedynku (bo3) jako komunikat. Obaj gracze raportują, host pokazuje każdą zmianę raz. */
+  /** Widzowie (wszyscy poza zawodnikami) dostają to, co potrzebne do podglądu walki z góry. */
+  private spectate(s: number, raw: unknown): void {
+    const d = this.duelState;
+    const m = sanitizeDuelMsg(raw);
+    if (!d || !m || !(m.k === 'st' || m.k === 'fire' || m.k === 'ph' || m.k === 'dead')) return;
+    this.toSpectators({ k: 'sp', s, m });
+  }
+
+  private toSpectators(msg: ArcMsg): void {
+    const d = this.duelState;
+    this.slots.forEach((q, i) => {
+      if (q && !q.isBot && (!d || (i !== d.a && i !== d.b))) this.arcDeliver(i, this.localSeat, msg);
+    });
+  }
+
   private duelScore(from: number, mine: number, foe: number): void {
     const d = this.duelState;
     if (!d || (from !== d.a && from !== d.b) || !this.running) return;

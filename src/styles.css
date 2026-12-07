@@ -199,3 +199,11 @@ body.in-arena .screen,body.in-arena #corner,body.in-arena #tvBox,body.in-arena #
 #duelBtns .act{font-size:15px;padding:8px 14px}
 .card[data-t=P]{color:#7a1a1a;background:#f1d3c8}
 body.in-arena #duelPick{display:none!important}
+
+#spec{position:fixed;left:10px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 70px);z-index:14;width:min(300px,calc(100vw - 20px));box-sizing:border-box;background:rgba(20,10,6,.92);border:1px solid rgba(255,201,94,.35);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#specHead{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+#specHead b:first-child{color:#ffc95e}#specHead b:last-child{color:#6ec6ff}
+#specScore{font-size:18px;font-weight:800}
+#specCv{width:100%;height:auto;border-radius:6px;display:block}
+#specGoal{font-size:11px;opacity:.7;text-align:center}
+body.in-arena #spec{display:none!important}

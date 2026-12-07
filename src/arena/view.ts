@@ -31,6 +31,8 @@ export interface ArenaStart {
   onResult?(won: boolean): void;
   /** stan meczu po każdej rundzie (mój wynik, wynik rywala) */
   onScore?(mine: number, foe: number): void;
+  /** walka z botem (pojedynek z karty): kopia każdej wiadomości do podglądu dla widzów */
+  tap?(fromBot: boolean, m: DuelMsg): void;
   /** wyjście z automatu (gracz sam wyszedł albo mecz się skończył i wrócił do baru) */
   onExit(result: 'win' | 'lose' | 'quit'): void;
 }
@@ -147,6 +149,7 @@ export function enterArena(o: ArenaStart): ArenaSession {
   R = run;
   const hooks = (forMe: boolean) => ({
     send: (m: DuelMsg) => {
+      o.tap?.(!forMe, m);
       if (!forMe) { run.bot!.toMe.push(m); return; }
       if (run.bot) run.bot.toBot.push(m); else o.net?.send(m);
     },

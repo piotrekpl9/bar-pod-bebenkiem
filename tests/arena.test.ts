@@ -198,3 +198,15 @@ describe('pojedynek', () => {
     expect(a.match.score[0]).toBe(WIN_ROUNDS);
   });
 });
+
+describe('widownia pojedynku: protokół', () => {
+  it('sanitizeArc przepuszcza sw/sp/se/rl i odrzuca śmieci', async () => {
+    const { sanitizeArc } = await import('../src/net/protocol');
+    expect(sanitizeArc({ k: 'sw', a: 0, b: 2, an: 'A', bn: 'B', goal: 2 })).toMatchObject({ k: 'sw', a: 0, b: 2, goal: 2 });
+    expect(sanitizeArc({ k: 'sw', a: 99, b: 2, an: 'A', bn: 'B', goal: 2 })).toBeNull();
+    expect(sanitizeArc({ k: 'sp', s: -1, m: { k: 'bye' } })).toMatchObject({ k: 'sp', s: -1 });
+    expect(sanitizeArc({ k: 'sp', s: 'x', m: 1 })).toBeNull();
+    expect(sanitizeArc({ k: 'se' })).toEqual({ k: 'se' });
+    expect(sanitizeArc({ k: 'rl', bot: 1, m: 5 })).toMatchObject({ k: 'rl', bot: true });
+  });
+});
