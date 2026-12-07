@@ -14,6 +14,7 @@ Karciany blef z rosyjską ruletką w 3D, w przeglądarce. Grasz ze znajomymi prz
 
 - Każda runda ma **kartę stołu**. W swojej turze kładziesz zakryte 1–3 karty i twierdzisz, że to karty stołu. Joker zawsze pasuje.
 - Następny gracz gra dalej albo krzyczy **KŁAMCA!**. Wtedy odkrywa się ostatnie zagrane karty.
+- Gdy reszcie skończą się karty, każdy gracz z pustą ręką po kolei może zawołać **KŁAMCA!** albo **przepuścić**. Jeśli wszyscy przepuszczą, runda kończy się bez strzału.
 - Kto się pomylił (kłamca albo oskarżyciel), pociąga za spust swojego rewolweru: 1 nabój, 6 komór, szansa rośnie z każdym strzałem.
 - Wygrywa ostatni żywy. Czas na ruch: 60 s (4 graczy), 45 s (6), 40 s (8).
 

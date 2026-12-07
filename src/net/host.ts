@@ -191,6 +191,7 @@ export class HostSession implements EngineIO {
     const p = this.pending;
     if (!p || p.seat !== seat || !a) return;
     if (a.t === 'liar' && p.req.canChallenge) this.resolvePending({ type: 'liar' });
+    else if (a.t === 'pass' && p.req.canPass) this.resolvePending({ type: 'pass' });
     else if (a.t === 'play' && !p.req.forced && isValidPlay(a.idx, this.slots[seat]?.hand.length ?? 0)) this.resolvePending({ type: 'play', cards: a.idx });
     else if (a.t === 'duel' && !p.req.forced) this.resolvePending({ type: 'duel', card: a.idx, target: a.target });
   }

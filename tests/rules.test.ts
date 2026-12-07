@@ -85,8 +85,8 @@ describe('kolejka', () => {
     expect(turnStatus(2, all4, [5, 4, 0, 5], lp)).toEqual({ kind: 'skip' });
   });
   it('gdy poza autorem zagrania nikt nie ma kart, pierwszy następny musi sprawdzić', () => {
-    expect(turnStatus(2, all4, [0, 3, 0, 0], lp)).toEqual({ kind: 'turn', canChallenge: true, forced: true });
-    expect(turnStatus(2, all4, [0, 0, 0, 0], lp)).toEqual({ kind: 'turn', canChallenge: true, forced: true });
+    expect(turnStatus(2, all4, [0, 3, 0, 0], lp)).toEqual({ kind: 'turn', canChallenge: true, forced: true, canPass: true });
+    expect(turnStatus(2, all4, [0, 0, 0, 0], lp)).toEqual({ kind: 'turn', canChallenge: true, forced: true, canPass: true });
   });
 });
 

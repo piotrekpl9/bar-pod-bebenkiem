@@ -117,6 +117,17 @@ describe('ochrona przed oszustwem i błędami', () => {
     for (const ev of events) if (ev.t === 'play' && ev.seat === 0) expect(ev.n).toBe(1);
   });
 
+  it('pusta ręka na końcu rundy: można przepuścić, a gdy wszyscy przepuszczą, nie ma strzału', async () => {
+    let seen = false;
+    for (let seed = 1; seed <= 60 && !seen; seed++) {
+      const { engine, events } = setup(4, 'classic', seed, 1, (_s, req) =>
+        req.canPass ? { type: 'pass' } : { type: 'play', cards: [0] });
+      await engine.run();
+      seen = events.some(e => e.t === 'info' && e.text.includes('bez strzału'));
+    }
+    expect(seen).toBe(true);
+  });
+
   it('„KŁAMCA!” bez prawa do sprawdzenia jest ignorowany', async () => {
     const { engine, events } = setup(4, 'classic', 8, 1, () => ({ type: 'liar' }));
     await engine.run();

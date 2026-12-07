@@ -91,15 +91,16 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
   stop(): void { this.token++; this.running = false; }
 
   /** Decyzja bota, także dla gracza, który się rozłączył w swojej turze. */
-  botDecide(seat: number, req: Pick<TurnRequest, 'canChallenge' | 'forced'>): Action {
+  botDecide(seat: number, req: Pick<TurnRequest, 'canChallenge' | 'forced' | 'canPass'>): Action {
     const s = this.seats[seat];
     if (!s) return { type: 'liar' };
     const lp = this.lastPlay;
-    if (req.canChallenge && lp && (req.forced || shouldBotChallenge({
+    if (req.canChallenge && lp && ((req.forced && !req.canPass) || shouldBotChallenge({
       seat, hand: s.hand, table: this.table, traits: TRAITS[s.kind], plays: this.plays, lastPlay: lp,
       lastPlayerHandSize: this.seats[lp.seat]?.hand.length ?? 0, shots: s.shots,
       truthfulTotal: truthfulTotal(this.size, this.mode),
     }, this.rng))) return { type: 'liar' };
+    if (req.canPass) return { type: 'pass' };
     if (s.hand.length === 0) return { type: 'liar' };
     const pIdx = s.hand.indexOf('P');
     if (pIdx >= 0) {
@@ -122,6 +123,7 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
   /** Ruch, gdy człowiekowi skończył się czas albo przysłał coś niepoprawnego. */
   autoAction(seat: number, req: TurnRequest): Action {
     const hand = this.seats[seat]?.hand ?? [];
+    if (req.canPass) return { type: 'pass' };
     if (req.forced || !hand.length) return { type: 'liar' };
     const idx = hand.findIndex(c => c !== 'P');
     if (idx >= 0) return { type: 'play', cards: [idx] };
@@ -170,14 +172,29 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
     await this.io.settle();
 
     let cur = starter;
+    const passed = new Set<number>();
     for (let guard = 0; guard < 500 && tok === this.token; guard++) {
       const status = turnStatus(cur, this.alive(), this.seats.map(s => s?.hand.length ?? 0), this.lastPlay);
       if (status.kind === 'skip') { cur = this.next(cur); continue; }
-      const req: TurnRequest = { canChallenge: status.canChallenge, forced: status.forced, ms: this.turnMs };
+      const req: TurnRequest = { canChallenge: status.canChallenge, forced: status.forced, canPass: status.canPass, ms: this.turnMs };
       const action = await this.ask(cur, req);
       if (tok !== this.token) return null;
 
       if (action.type === 'liar') return this.challenge(cur);
+
+      if (action.type === 'pass') {
+        passed.add(cur);
+        this.io.emit({ t: 'info', text: `${this.seats[cur]!.name} przepuszcza.`, st: this.publicState() });
+        const lp = this.lastPlay!;
+        const waiting = this.seats.map((q, i) => (q && q.alive && i !== lp.seat && q.hand.length === 0 ? i : -1)).filter(i => i >= 0);
+        if (waiting.every(i => passed.has(i))) {
+          this.io.emit({ t: 'info', text: 'Nikt nie zawołał KŁAMCA. Runda kończy się bez strzału.', st: this.publicState() });
+          await this.io.settle();
+          return lp.seat;
+        }
+        cur = this.next(cur);
+        continue;
+      }
 
       if (action.type === 'duel') {
         await this.duel(cur, action.card, action.target, tok);
@@ -189,6 +206,7 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
 
       const s = this.seats[cur]!;
       const cards = takeCards(s.hand, action.cards);
+      passed.clear();
       this.lastPlay = { seat: cur, cards };
       this.plays.push(this.lastPlay);
       this.pileN += cards.length;
@@ -217,6 +235,7 @@ export class GameEngine<S extends PlayerSlot = PlayerSlot> {
   private sanitize(seat: number, req: TurnRequest, a: Action): Action {
     const hand = this.seats[seat]?.hand ?? [];
     if (a?.type === 'liar' && req.canChallenge) return a;
+    if (a?.type === 'pass' && req.canPass) return a;
     if (a?.type === 'play' && !req.forced && isValidPlay(a.cards, hand.length) && a.cards.every(k => hand[k] !== 'P')) return a;
     if (a?.type === 'duel' && !req.forced && Number.isInteger(a.card) && hand[a.card] === 'P' && this.duelTargets(seat).includes(a.target)) return a;
     return this.autoAction(seat, req);

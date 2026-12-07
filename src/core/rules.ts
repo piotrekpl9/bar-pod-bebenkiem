@@ -67,19 +67,20 @@ export function pullTrigger(r: Revolver): { dead: boolean; den: number } {
 
 export type TurnStatus =
   | { kind: 'skip' }
-  | { kind: 'turn'; canChallenge: boolean; forced: boolean };
+  | { kind: 'turn'; canChallenge: boolean; forced: boolean; canPass?: boolean };
 
 /**
  * Co robi gracz na miejscu `seat`, gdy przychodzi jego kolej.
  * Gracz bez kart jest pomijany, chyba że nikt poza autorem ostatniego zagrania
- * nie ma już kart. Wtedy musi sprawdzić (forced).
+ * nie ma już kart. Wtedy każdy taki gracz po kolei może zawołać KŁAMCA albo
+ * przepuścić (canPass); gdy wszyscy przepuszczą, runda kończy się bez strzału.
  */
 export function turnStatus(seat: number, alive: boolean[], handSizes: number[], lastPlay: Play | null): TurnStatus {
   if (!alive[seat]) return { kind: 'skip' };
   const lp = lastPlay;
   if (handSizes[seat] === 0) {
     const othersHaveCards = !!lp && alive.some((a, k) => a && k !== lp.seat && handSizes[k] > 0);
-    if (lp && seat !== lp.seat && !othersHaveCards) return { kind: 'turn', canChallenge: true, forced: true };
+    if (lp && seat !== lp.seat && !othersHaveCards) return { kind: 'turn', canChallenge: true, forced: true, canPass: true };
     return { kind: 'skip' };
   }
   return { kind: 'turn', canChallenge: !!lp && lp.seat !== seat, forced: false };

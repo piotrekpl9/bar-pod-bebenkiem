@@ -18,7 +18,7 @@ import { CARD_COL, backTex, faceTex } from './textures';
 import { anim, easeOutCubic, moveObj, stepTweens } from './tweens';
 
 type TurnEv = Extract<GameEvent, { t: 'turn' }>;
-export type PlayerAction = { t: 'play'; idx: number[] } | { t: 'liar' } | { t: 'duel'; idx: number; target: number };
+export type PlayerAction = { t: 'play'; idx: number[] } | { t: 'liar' } | { t: 'pass' } | { t: 'duel'; idx: number; target: number };
 
 // ---------- stan widoku ----------
 export const V = {
@@ -177,6 +177,8 @@ function updateButtons(): void {
   play.disabled = !(t && !t.forced && sel.size >= 1 && sel.size <= 3);
   play.textContent = duel ? '⚔️ Wyzwij…' : sel.size ? `Zagraj (${sel.size})` : 'Zagraj';
   liar.disabled = !(t && t.canChallenge);
+  const pass = $<HTMLButtonElement>('#passBtn');
+  pass.classList.toggle('hide', !(t && t.canPass));
   if (!t) hideDuelPick();
 }
 
@@ -224,6 +226,10 @@ $('#playBtn').addEventListener('click', () => {
   V.myHand = V.myHand.filter((_, i) => !sel.has(i)); sel.clear();
   V.turn = null; renderHand(false);
   sendAction({ t: 'play', idx });
+});
+$('#passBtn').addEventListener('click', () => {
+  const t = V.turn; if (!t || !t.canPass) return;
+  V.turn = null; updateButtons(); sendAction({ t: 'pass' });
 });
 $('#liarBtn').addEventListener('click', () => {
   const t = V.turn; if (!t || !t.canChallenge) return;
@@ -339,7 +345,8 @@ async function applyEvent(ev: ViewEvent): Promise<void> {
       V.turn = mine ? ev : null; V.deadline = mine ? Date.now() + ev.ms : 0;
       const s = V.seats[ev.seat];
       if (mine) {
-        if (ev.forced) setMsg(`Nie masz już kart. <b>Musisz sprawdzić</b> zagranie: ${esc(seatName(ev.lastSeat))}.`);
+        if (ev.canPass) setMsg(`Nie masz już kart. Zawołaj <b>KŁAMCA</b> na ${esc(seatName(ev.lastSeat))} albo <b>przepuść</b> (bez strzału).`);
+        else if (ev.forced) setMsg(`Nie masz już kart. <b>Musisz sprawdzić</b> zagranie: ${esc(seatName(ev.lastSeat))}.`);
         else if (ev.canChallenge) setMsg(`Twoja kolej. ${esc(seatName(ev.lastSeat))}: „${claimText(V.table, ev.lastN)}” Wierzysz?`);
         else setMsg(`Twoja kolej. Wybierz 1–3 karty i zagraj jako <b>${FULL[V.table].toLowerCase()}</b>.${V.myHand.includes('P') ? ' Masz kartę <b>⚔️ Pojedynek</b>: możesz kogoś wyzwać.' : ''}`);
         SFX.tick();

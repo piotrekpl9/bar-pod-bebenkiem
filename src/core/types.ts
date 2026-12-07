@@ -27,7 +27,7 @@ export type Effect = 'devil' | 'mirror' | null;
 export type GameEvent =
   | { t: 'begin'; st: PublicState; mode: Mode }
   | { t: 'round'; round: number; table: Rank; st: PublicState }
-  | { t: 'turn'; seat: number; canChallenge: boolean; forced: boolean; ms: number; lastSeat: number; lastN: number }
+  | { t: 'turn'; seat: number; canChallenge: boolean; forced: boolean; canPass?: boolean; ms: number; lastSeat: number; lastN: number }
   | { t: 'play'; seat: number; n: number; st: PublicState }
   | { t: 'liar'; seat: number; target: number }
   | {
@@ -51,11 +51,13 @@ export type PrivateEvent =
 export type ViewEvent = GameEvent | PrivateEvent;
 
 /** Decyzja gracza w turze (indeksy kart na ręce). */
-export type Action = { type: 'play'; cards: number[] } | { type: 'liar' } | { type: 'duel'; card: number; target: number };
+export type Action = { type: 'play'; cards: number[] } | { type: 'liar' } | { type: 'pass' } | { type: 'duel'; card: number; target: number };
 
 export interface TurnRequest {
   canChallenge: boolean;
   forced: boolean;
+  /** Pusta ręka na końcu rundy: można zawołać KŁAMCA albo przepuścić (bez strzału). */
+  canPass?: boolean;
   ms: number;
 }
 
