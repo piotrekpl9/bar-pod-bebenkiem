@@ -89,7 +89,7 @@ export function faceTex(type: Card): THREE.CanvasTexture {
       g.beginPath(); g.moveTo(70, h / 2 - 110); g.lineTo(w - 70, h / 2 + 30); g.stroke(); // skrzyżowane rewolwery
       g.beginPath(); g.moveTo(w - 70, h / 2 - 110); g.lineTo(70, h / 2 + 30); g.stroke();
       g.fillStyle = '#4a1010'; for (const x of [62, w - 62]) { g.beginPath(); g.arc(x, h / 2 - 118, 20, 0, 7); g.fill(); }
-      g.font = 'bold 34px Georgia'; g.fillText('POJEDYNEK', w / 2, h - 78); g.font = 'bold 24px Georgia'; g.fillText('1 v 1', w / 2, h - 46);
+      g.font = 'bold 28px Georgia'; g.fillText('POJEDYNEK', w / 2, h - 78); g.font = 'bold 24px Georgia'; g.fillText('1 v 1', w / 2, h - 46);
     } else if (type === 'J') { star(g, w / 2, h / 2 - 20, 82, 34); g.fill(); g.font = 'bold 40px Georgia'; g.fillText('JOKER', w / 2, h - 68); }
     else {
       g.font = 'bold 180px Georgia'; g.fillText(type, w / 2, h / 2 + 10);

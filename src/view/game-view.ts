@@ -156,7 +156,7 @@ function renderHand(animate: boolean): void {
     const desc = SPECIAL_DESC[c]; if (desc) d.title = desc;
     const icon = HAND_ICONS[c];
     d.innerHTML = icon
-      ? `<span class="big${c === 'J' || c === 'X' ? '' : ' emo'}">${icon[0]}</span><span class="small">${icon[1]}</span>`
+      ? `<span class="big${c === 'J' || c === 'X' ? '' : ' emo'}">${icon[0]}</span><span class="small${icon[1].length > 7 ? ' tiny' : ''}">${icon[1]}</span>`
       : `<span class="corner">${c}</span><span class="big">${c}</span>`;
     d.addEventListener('click', () => {
       initAudio();
